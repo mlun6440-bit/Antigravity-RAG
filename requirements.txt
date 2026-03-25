@@ -27,6 +27,10 @@ Flask-Limiter==3.5.0
 tqdm==4.66.1
 colorama==0.4.6
 
+# YouTube Ingestion
+youtube-transcript-api>=0.6.2
+yt-dlp>=2024.1.0
+
 # Knowledge Graph (Third Brain)
 networkx>=3.0
 
