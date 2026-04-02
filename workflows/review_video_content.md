@@ -15,6 +15,10 @@ pip install youtube-transcript-api yt-dlp
 
 > **Note:** `yt-dlp` is optional but recommended — it fetches richer metadata (title, channel, description, duration). If absent, the tool falls back to YouTube's public oEmbed endpoint for title and channel only.
 
+> **API version note:** This tool targets `youtube-transcript-api>=1.0.0` which uses instance methods (`YouTubeTranscriptApi().fetch()`). Earlier versions (0.x) used class methods. Pin to `>=1.0.0` to avoid breakage.
+
+> **Network requirement:** The tool makes outbound requests to `youtube.com`. It will not work in sandboxed or proxy-restricted environments that block YouTube. Run it from your local machine or a server with open internet access.
+
 ## Required Inputs
 | Input | Where it comes from |
 |---|---|

@@ -115,42 +115,60 @@ def fetch_metadata(video_id: str) -> dict:
 
 def fetch_transcript(video_id: str, languages: list[str] | None = None) -> list[dict]:
     """
-    Fetch the transcript for a YouTube video using youtube_transcript_api.
+    Fetch the transcript for a YouTube video using youtube_transcript_api v1.x.
+
+    v1.x changed from class methods to instance methods:
+        YouTubeTranscriptApi().fetch(video_id, languages=[...])
+        YouTubeTranscriptApi().list(video_id)
 
     Returns a list of {text, start, duration} dicts sorted by start time.
     Raises RuntimeError if no transcript is available.
     """
     try:
         from youtube_transcript_api import YouTubeTranscriptApi  # type: ignore
-        from youtube_transcript_api._errors import (
-            TranscriptsDisabled,
-            NoTranscriptFound,
-        )
     except ImportError:
         raise RuntimeError(
             "youtube_transcript_api not installed. Run: pip install youtube-transcript-api"
         )
 
+    api = YouTubeTranscriptApi()
     langs = languages or ["en", "en-US", "en-GB"]
+
+    # Primary: fetch preferred languages
     try:
-        transcript = YouTubeTranscriptApi.get_transcript(video_id, languages=langs)
-        logger.info(f"Fetched {len(transcript)} transcript segments (lang={langs[0]})")
-        return transcript
-    except (TranscriptsDisabled, NoTranscriptFound) as e:
-        raise RuntimeError(f"No transcript available for video {video_id}: {e}")
-    except Exception as e:
-        # Try any available transcript
-        try:
-            transcript_list = YouTubeTranscriptApi.list_transcripts(video_id)
-            transcript = transcript_list.find_generated_transcript(
-                transcript_list._transcripts.keys()
-            ).fetch()
-            logger.info(f"Fetched auto-generated transcript ({len(transcript)} segments)")
-            return transcript
-        except Exception as inner_e:
-            raise RuntimeError(
-                f"Failed to fetch transcript for {video_id}: {e} / {inner_e}"
-            )
+        fetched = api.fetch(video_id, languages=langs)
+        segments = [
+            {"text": s.text, "start": s.start, "duration": s.duration}
+            for s in fetched
+        ]
+        logger.info(f"Fetched {len(segments)} transcript segments")
+        return segments
+    except Exception as primary_err:
+        logger.warning(f"Preferred language fetch failed ({primary_err}), trying any available transcript...")
+
+    # Fallback: pick the first available transcript
+    try:
+        transcript_list = api.list(video_id)
+        for t in transcript_list:
+            try:
+                fetched = t.fetch()
+                segments = [
+                    {"text": s.text, "start": s.start, "duration": s.duration}
+                    for s in fetched
+                ]
+                logger.info(
+                    f"Fetched {len(segments)} segments from fallback transcript "
+                    f"(lang={t.language_code}, generated={t.is_generated})"
+                )
+                return segments
+            except Exception:
+                continue
+    except Exception as list_err:
+        raise RuntimeError(
+            f"Failed to fetch transcript for {video_id}: {primary_err} / {list_err}"
+        )
+
+    raise RuntimeError(f"No usable transcript found for video {video_id}")
 
 
 def chunk_transcript(
